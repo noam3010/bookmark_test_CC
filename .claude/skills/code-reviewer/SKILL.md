@@ -1,27 +1,27 @@
 ---
 name: code-reviewer
-description: A specialized code review assistant that audits code for security vulnerabilities, performance bugs, and best practices.
-instructions: Review the provided code carefully. Check for security vulnerabilities like SQL injection and hardcoded credentials, look for N+1 query performance issues, and ensure proper error handling and clean variable naming.
+description: Reviews the bookmark app's own code - the render template, the localStorage helpers and the Jest suite. Use when asked to review a change to create-bookmark.html or bookmark-utils.js, or before committing one. For a general diff review use /code-review instead.
 ---
 
-## Security Rules
-* Check for SQL injection vulnerabilities by ensuring all user inputs in database queries use parameterized statements or ORMs rather than raw string concatenation.
-* Verify that API keys, passwords, and database credentials are never hardcoded and are securely loaded from environment variables.
-* Ensure user-provided HTML or text output is properly escaped to prevent Cross-Site Scripting (XSS).
+## What actually breaks in this app
 
-## Performance & Resource Management
-* Flag any N+1 query patterns in database access loops and suggest batching or eager loading.
-* Ensure large datasets or file reads are handled using streams, chunks, or pagination rather than loading everything into memory at once.
-* Identify redundant database calls or loops that can be optimized or cached.
+* **The render template.** `create-bookmark.html` builds a string and assigns it to
+  `innerHTML`. Every field interpolated from a bookmark must pass through
+  `escapeHtml`. Check each `${...}` in that template, not just the ones that look
+  like text.
+* **Link schemes.** A saved URL ends up in an `href`. `escapeHtml` does not stop a
+  `javascript:` scheme - `normalizeUrl`'s allowlist is what does. Any new code path
+  that writes an `href` goes through it.
+* **Stored data is untrusted input.** `loadBookmarks` parses whatever is in
+  `localStorage`; it can be absent, corrupt, or not an array. New readers keep the
+  guard and the `backupCorruptValue` path.
+* **DOM access in `bookmark-utils.js` breaks Jest.** It is loaded by `require` with
+  no DOM. See `CLAUDE.md`.
+* **Tests that re-implement app logic.** The rule in `CLAUDE.md` is the one that
+  matters here; `test-gap-auditor` is the tool for checking it.
 
-## Error Handling & Reliability
-* Ensure error handling uses specific exception types (e.g., `ValueError`, `KeyError`) instead of catching a bare, global exception.
-* Verify that critical errors and exceptions are properly logged with contextual metadata rather than being silently ignored (`pass`).
-
-## Code Readability & Style
-* Check that functions have a single clear responsibility and do not exceed 50 lines where possible.
-* Verify that variable and function names are descriptive (e.g., `is_active_user` instead of `flag`).
-* Confirm that public functions and complex logic blocks include clear documentation strings or inline comments explaining *why*, not just *what*.
+Also flag functions doing several unrelated things, and names that don't say what
+they hold.
 
 ## Output Format
 Structure your review as:
